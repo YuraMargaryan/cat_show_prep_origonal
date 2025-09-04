@@ -92,7 +92,7 @@ class _PreparationScreenState extends State<PreparationScreen> {
                 color: CupertinoColors.black,
                 border: Border(
                   bottom: BorderSide(
-                    color: CupertinoColors.systemGrey6,
+                    color: CupertinoColors.systemGrey,
                     width: 0.5,
                   ),
                 ),
@@ -105,10 +105,10 @@ class _PreparationScreenState extends State<PreparationScreen> {
                       return MapEntry(
                         key,
                         Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                          padding: const EdgeInsets.symmetric(horizontal: 5.0),
                           child: Text(
                             value,
-                            style: const TextStyle(fontSize: 12),
+                            style: const TextStyle(fontSize: 11),
                           ),
                         ),
                       );
