@@ -41,11 +41,36 @@ class _NotesScreenState extends State<NotesScreen> {
 
                 if (snapshot.hasError) {
                   return Center(
-                    child: Text(
-                      'Error: ${snapshot.error}',
-                      style: const TextStyle(
-                        color: CupertinoColors.systemRed,
-                      ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(
+                          CupertinoIcons.exclamationmark_triangle,
+                          size: 60,
+                          color: CupertinoColors.systemRed,
+                        ),
+                        const SizedBox(height: 16),
+                        const Text(
+                          'Error loading notes',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                            color: CupertinoColors.white,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Please try again later',
+                          style: TextStyle(
+                            color: CupertinoColors.systemGrey,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        CupertinoButton.filled(
+                          onPressed: () => setState(() {}),
+                          child: const Text('Retry'),
+                        ),
+                      ],
                     ),
                   );
                 }
@@ -88,7 +113,7 @@ class _NotesScreenState extends State<NotesScreen> {
           Icon(
             CupertinoIcons.doc_text,
             size: 80,
-            color: CupertinoColors.activeBlue,
+            color:  CupertinoColors.systemGrey3,
           ),
           const SizedBox(height: 16),
           const Text(
@@ -117,15 +142,12 @@ class _NotesScreenState extends State<NotesScreen> {
     );
   }
 
-
-
-
   void _addNote() {
-    _showAddNoteDialog();
+    _showNoteDialog();
   }
 
   void _editNote(Note note) {
-    _showEditNoteDialog(note);
+    _showNoteDialog(note: note);
   }
 
   void _deleteNote(Note note) {
@@ -136,17 +158,14 @@ class _NotesScreenState extends State<NotesScreen> {
     context.router.push(NoteDetailRoute(id: note.id));
   }
 
-  void _showAddNoteDialog() {
-    final titleController = TextEditingController();
-    final contentController = TextEditingController();
+  void _showNoteDialog({Note? note}) {
+    final titleController = TextEditingController(text: note?.title ?? '');
+    final contentController = TextEditingController(text: note?.content ?? '');
 
-
-
-    // Show input dialog
     showCupertinoDialog(
       context: context,
       builder: (context) => CupertinoAlertDialog(
-        title: const Text('New Note'),
+        title: Text(note == null ? 'New Note' : 'Edit Note'),
         content: Padding(
           padding: const EdgeInsets.symmetric(vertical: 10),
           child: Column(
@@ -156,6 +175,10 @@ class _NotesScreenState extends State<NotesScreen> {
                 controller: titleController,
                 placeholder: 'Note title',
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  border: Border.all(color: CupertinoColors.systemGrey4),
+                  borderRadius: BorderRadius.circular(8),
+                ),
               ),
               const SizedBox(height: 12),
               CupertinoTextField(
@@ -163,6 +186,10 @@ class _NotesScreenState extends State<NotesScreen> {
                 placeholder: 'Note content...',
                 maxLines: 5,
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  border: Border.all(color: CupertinoColors.systemGrey4),
+                  borderRadius: BorderRadius.circular(8),
+                ),
               ),
             ],
           ),
@@ -170,27 +197,77 @@ class _NotesScreenState extends State<NotesScreen> {
         actions: [
           CupertinoDialogAction(
             child: const Text('Cancel'),
-            onPressed: () => Navigator.of(context).pop(),
+            onPressed: () {
+              titleController.dispose();
+              contentController.dispose();
+              Navigator.of(context).pop();
+            },
           ),
           CupertinoDialogAction(
-            child: const Text('Save'),
+            child: Text(note == null ? 'Save' : 'Update'),
             onPressed: () async {
-              if (titleController.text.trim().isNotEmpty &&
-                  contentController.text.trim().isNotEmpty) {
-                final db = context.read<DatabaseProvider>().database;
-                final newNote = NotesCompanion(
-                  title: drift.Value(titleController.text.trim()),
-                  content: drift.Value(contentController.text.trim()),
-                );
+              // Validate required fields
+              if (titleController.text.trim().isEmpty) {
+                _showErrorDialog('Please enter the note title.');
+                return;
+              }
+              
+              if (contentController.text.trim().isEmpty) {
+                _showErrorDialog('Please enter the note content.');
+                return;
+              }
 
-                await db.insertNote(newNote);
+              try {
+                final db = context.read<DatabaseProvider>().database;
                 
-                if (mounted) {
-                  setState(() {});
-                  Navigator.of(context).pop();
+                if (note == null) {
+                  // Add new note
+                  final newNote = NotesCompanion(
+                    title: drift.Value(titleController.text.trim()),
+                    content: drift.Value(contentController.text.trim()),
+                  );
+
+                  await db.insertNote(newNote);
+                } else {
+                  // Update existing note
+                  final updatedNote = Note(
+                    id: note.id,
+                    title: titleController.text.trim(),
+                    content: contentController.text.trim(),
+                    createdAt: note.createdAt,
+                    updatedAt: DateTime.now(),
+                  );
+
+                  await db.updateNote(updatedNote);
                 }
+                
+                // Clean up controllers
+                titleController.dispose();
+                contentController.dispose();
+                
+                                  if (mounted) {
+                    Navigator.of(context).pop();
+                  }
+              } catch (e) {
+                _showErrorDialog('Failed to save note. Please try again.');
               }
             },
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showErrorDialog(String message) {
+    showCupertinoDialog(
+      context: context,
+      builder: (context) => CupertinoAlertDialog(
+        title: const Text('Error'),
+        content: Text(message),
+        actions: [
+          CupertinoDialogAction(
+            child: const Text('OK'),
+            onPressed: () => Navigator.of(context).pop(),
           ),
         ],
       ),
@@ -224,78 +301,16 @@ class _NotesScreenState extends State<NotesScreen> {
               style: TextStyle(color: CupertinoColors.systemRed),
             ),
             onPressed: () async {
-              final db = context.read<DatabaseProvider>().database;
-              await db.deleteNote(note.id);
-              
-              if (mounted) {
-                setState(() {});
-                Navigator.of(context).pop();
-              }
-            },
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showEditNoteDialog(Note note) {
-    final titleController = TextEditingController(text: note.title);
-    final contentController = TextEditingController(text: note.content);
-
-    showCupertinoDialog(
-      context: context,
-      builder: (context) => CupertinoAlertDialog(
-        title: const Text('Edit Note'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            CupertinoTextField(
-              controller: titleController,
-              placeholder: 'Note title',
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                border: Border.all(color: CupertinoColors.systemGrey4),
-                borderRadius: BorderRadius.circular(8),
-              ),
-            ),
-            const SizedBox(height: 12),
-            CupertinoTextField(
-              controller: contentController,
-              placeholder: 'Note content',
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                border: Border.all(color: CupertinoColors.systemGrey4),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              maxLines: 3,
-            ),
-          ],
-        ),
-        actions: [
-          CupertinoDialogAction(
-            child: const Text('Cancel'),
-            onPressed: () => Navigator.of(context).pop(),
-          ),
-          CupertinoDialogAction(
-            child: const Text('Save'),
-            onPressed: () async {
-              if (titleController.text.trim().isNotEmpty &&
-                  contentController.text.trim().isNotEmpty) {
+              try {
                 final db = context.read<DatabaseProvider>().database;
-                final updatedNote = Note(
-                  id: note.id,
-                  title: titleController.text.trim(),
-                  content: contentController.text.trim(),
-                  createdAt: note.createdAt,
-                  updatedAt: DateTime.now(),
-                );
-
-                await db.updateNote(updatedNote);
+                await db.deleteNote(note.id);
                 
                 if (mounted) {
-                  setState(() {});
                   Navigator.of(context).pop();
                 }
+              } catch (e) {
+                Navigator.of(context).pop();
+                _showErrorDialog('Failed to delete note. Please try again.');
               }
             },
           ),
@@ -345,6 +360,8 @@ class _SwipeableNoteCardState extends State<SwipeableNoteCard>
   }
 
   void _onDragUpdate(DragUpdateDetails details) {
+    if (!mounted) return;
+    
     setState(() {
       _dragDistance += details.delta.dx;
       if (_dragDistance < 0) {
@@ -357,6 +374,8 @@ class _SwipeableNoteCardState extends State<SwipeableNoteCard>
   }
 
   void _onDragEnd(DragEndDetails details) {
+    if (!mounted) return;
+    
     if (_dragDistance > _deleteThreshold / 2) {
       // Show delete confirmation if swipe was far enough
       widget.onDelete();

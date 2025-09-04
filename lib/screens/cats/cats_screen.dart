@@ -43,11 +43,36 @@ class _CatsScreenState extends State<CatsScreen> {
 
                 if (snapshot.hasError) {
                   return Center(
-                    child: Text(
-                      'Error: ${snapshot.error}',
-                      style: const TextStyle(
-                        color: CupertinoColors.systemRed,
-                      ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(
+                          CupertinoIcons.exclamationmark_triangle,
+                          size: 60,
+                          color: CupertinoColors.systemRed,
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'Error loading pets',
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                            color: CupertinoColors.white,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Please try again later',
+                          style: const TextStyle(
+                            color: CupertinoColors.systemGrey,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        CupertinoButton.filled(
+                          onPressed: () => setState(() {}),
+                          child: const Text('Retry'),
+                        ),
+                      ],
                     ),
                   );
                 }
@@ -107,21 +132,20 @@ class _CatsScreenState extends State<CatsScreen> {
           ),
           const SizedBox(height: 24),
           CupertinoButton.filled(
-            onPressed:  _addCat,
-            child: const Text('Create Shows'),
+            onPressed: _addCat,
+            child: const Text('Add Pet'),
           ),
         ],
       ),
     );
   }
 
-
   void _addCat() {
-    _showAddCatDialog();
+    _showCatDialog();
   }
 
   void _editCat(Cat cat) {
-    _showEditCatDialog(cat);
+    _showCatDialog(cat: cat);
   }
 
   void _deleteCat(Cat cat) {
@@ -132,18 +156,18 @@ class _CatsScreenState extends State<CatsScreen> {
     context.router.push(CatDetailRoute(id: cat.id));
   }
 
-  void _showAddCatDialog() {
-    final nameController = TextEditingController();
-    final breedController = TextEditingController();
-    final achievementsController = TextEditingController();
-    final vaccinationsController = TextEditingController();
-    Uint8List? selectedPhoto;
+  void _showCatDialog({Cat? cat}) {
+    final nameController = TextEditingController(text: cat?.name ?? '');
+    final breedController = TextEditingController(text: cat?.breed ?? '');
+    final achievementsController = TextEditingController(text: cat?.achievements ?? '');
+    final vaccinationsController = TextEditingController(text: cat?.vaccinations ?? '');
+    Uint8List? selectedPhoto = cat?.photo;
 
     showCupertinoDialog(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setState) => CupertinoAlertDialog(
-          title: const Text('Add Pet'),
+          title: Text(cat == null ? 'Add Pet' : 'Edit Pet'),
           content: Padding(
             padding: const EdgeInsets.symmetric(vertical: 10),
             child: Column(
@@ -199,19 +223,23 @@ class _CatsScreenState extends State<CatsScreen> {
                   color: CupertinoColors.activeBlue,
                   borderRadius: BorderRadius.circular(8),
                   onPressed: () async {
-                    final ImagePicker picker = ImagePicker();
-                    final XFile? image = await picker.pickImage(
-                      source: ImageSource.gallery,
-                      maxWidth: 300,
-                      maxHeight: 300,
-                      imageQuality: 80,
-                    );
-                    
-                    if (image != null) {
-                      final bytes = await image.readAsBytes();
-                      setState(() {
-                        selectedPhoto = bytes;
-                      });
+                    try {
+                      final ImagePicker picker = ImagePicker();
+                      final XFile? image = await picker.pickImage(
+                        source: ImageSource.gallery,
+                        maxWidth: 300,
+                        maxHeight: 300,
+                        imageQuality: 80,
+                      );
+                      
+                      if (image != null) {
+                        final bytes = await image.readAsBytes();
+                        setState(() {
+                          selectedPhoto = bytes;
+                        });
+                      }
+                    } catch (e) {
+                      _showErrorDialog('Failed to load image. Please try again.');
                     }
                   },
                   child: const Text(
@@ -277,68 +305,98 @@ class _CatsScreenState extends State<CatsScreen> {
           actions: [
             CupertinoDialogAction(
               child: const Text('Cancel'),
-              onPressed: () => Navigator.of(context).pop(),
+              onPressed: () {
+                nameController.dispose();
+                breedController.dispose();
+                achievementsController.dispose();
+                vaccinationsController.dispose();
+                Navigator.of(context).pop();
+              },
             ),
             CupertinoDialogAction(
-              child: const Text('Add'),
+              child: Text(cat == null ? 'Add' : 'Save'),
               onPressed: () async {
                 // Validate required fields
                 if (nameController.text.trim().isEmpty) {
-                  showCupertinoDialog(
-                    context: context,
-                    builder: (context) => CupertinoAlertDialog(
-                      title: const Text('Missing Information'),
-                      content: const Text('Please enter the pet name.'),
-                      actions: [
-                        CupertinoDialogAction(
-                          child: const Text('OK'),
-                          onPressed: () => Navigator.of(context).pop(),
-                        ),
-                      ],
-                    ),
-                  );
+                  _showErrorDialog('Please enter the pet name.');
                   return;
                 }
                 
                 if (breedController.text.trim().isEmpty) {
-                  showCupertinoDialog(
-                    context: context,
-                    builder: (context) => CupertinoAlertDialog(
-                      title: const Text('Missing Information'),
-                      content: const Text('Please enter the pet breed.'),
-                      actions: [
-                        CupertinoDialogAction(
-                          child: const Text('OK'),
-                          onPressed: () => Navigator.of(context).pop(),
-                        ),
-                      ],
-                    ),
-                  );
+                  _showErrorDialog('Please enter the pet breed.');
                   return;
                 }
-                  final db = context.read<DatabaseProvider>().database;
-                  final newCat = CatsCompanion(
-                    name: drift.Value(nameController.text.trim()),
-                    breed: drift.Value(breedController.text.trim()),
-                    photo: selectedPhoto != null ? drift.Value(selectedPhoto) : const drift.Value.absent(),
-                    achievements: drift.Value(achievementsController.text.trim().isEmpty
-                        ? null
-                        : achievementsController.text.trim()),
-                    vaccinations: drift.Value(vaccinationsController.text.trim().isEmpty
-                        ? null
-                        : vaccinationsController.text.trim()),
-                  );
 
-                  await db.insertCat(newCat);
+                try {
+                  final db = context.read<DatabaseProvider>().database;
+                  
+                  if (cat == null) {
+                    // Add new cat
+                    final newCat = CatsCompanion(
+                      name: drift.Value(nameController.text.trim()),
+                      breed: drift.Value(breedController.text.trim()),
+                      photo: selectedPhoto != null ? drift.Value(selectedPhoto) : const drift.Value.absent(),
+                      achievements: drift.Value(achievementsController.text.trim().isEmpty
+                          ? null
+                          : achievementsController.text.trim()),
+                      vaccinations: drift.Value(vaccinationsController.text.trim().isEmpty
+                          ? null
+                          : vaccinationsController.text.trim()),
+                    );
+
+                    await db.insertCat(newCat);
+                  } else {
+                    // Update existing cat
+                    final updatedCat = Cat(
+                      id: cat.id,
+                      name: nameController.text.trim(),
+                      breed: breedController.text.trim(),
+                      photo: selectedPhoto,
+                      achievements: achievementsController.text.trim().isEmpty
+                          ? null
+                          : achievementsController.text.trim(),
+                      vaccinations: vaccinationsController.text.trim().isEmpty
+                          ? null
+                          : vaccinationsController.text.trim(),
+                      createdAt: cat.createdAt,
+                      updatedAt: DateTime.now(),
+                    );
+
+                    await db.updateCat(updatedCat);
+                  }
+                  
+                  // Clean up controllers
+                  nameController.dispose();
+                  breedController.dispose();
+                  achievementsController.dispose();
+                  vaccinationsController.dispose();
                   
                   if (mounted) {
-                    this.setState(() {});
                     Navigator.of(context).pop();
                   }
+                } catch (e) {
+                  _showErrorDialog('Failed to save pet. Please try again.');
+                }
               },
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  void _showErrorDialog(String message) {
+    showCupertinoDialog(
+      context: context,
+      builder: (context) => CupertinoAlertDialog(
+        title: const Text('Error'),
+        content: Text(message),
+        actions: [
+          CupertinoDialogAction(
+            child: const Text('OK'),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+        ],
       ),
     );
   }
@@ -370,199 +428,20 @@ class _CatsScreenState extends State<CatsScreen> {
               style: TextStyle(color: CupertinoColors.systemRed),
             ),
             onPressed: () async {
-              final db = context.read<DatabaseProvider>().database;
-              await db.deleteCat(cat.id);
-              
-              if (mounted) {
-                setState(() {});
+              try {
+                final db = context.read<DatabaseProvider>().database;
+                await db.deleteCat(cat.id);
+                
+                if (mounted) {
+                  Navigator.of(context).pop();
+                }
+              } catch (e) {
                 Navigator.of(context).pop();
+                _showErrorDialog('Failed to delete pet. Please try again.');
               }
             },
           ),
         ],
-      ),
-    );
-  }
-
-  void _showEditCatDialog(Cat cat) {
-    final nameController = TextEditingController(text: cat.name);
-    final breedController = TextEditingController(text: cat.breed);
-    final achievementsController = TextEditingController(text: cat.achievements ?? '');
-    final vaccinationsController = TextEditingController(text: cat.vaccinations ?? '');
-    Uint8List? selectedPhoto = cat.photo;
-
-    showCupertinoDialog(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setState) => CupertinoAlertDialog(
-          title: const Text('Edit Pet'),
-          content: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Photo section
-                Container(
-                  width: 120,
-                  height: 120,
-                  decoration: BoxDecoration(
-                    color: CupertinoColors.black,
-                    borderRadius: BorderRadius.circular(60),
-                    border: Border.all(
-                      color: CupertinoColors.systemGrey4,
-                      width: 1,
-                    ),
-                  ),
-                  child: selectedPhoto != null
-                      ? ClipRRect(
-                          borderRadius: BorderRadius.circular(58),
-                          child: Image.memory(
-                            selectedPhoto!,
-                            fit: BoxFit.cover,
-                            width: 116,
-                            height: 116,
-                          ),
-                        )
-                      : Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              CupertinoIcons.camera,
-                              size: 40,
-                              color: CupertinoColors.white,
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              'Add Photo',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: CupertinoColors.white,
-                              ),
-                            ),
-                          ],
-                        ),
-                ),
-                
-                const SizedBox(height: 16),
-                
-                // Photo picker button
-                CupertinoButton(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  color: CupertinoColors.activeBlue,
-                  borderRadius: BorderRadius.circular(8),
-                  onPressed: () async {
-                    final ImagePicker picker = ImagePicker();
-                    final XFile? image = await picker.pickImage(
-                      source: ImageSource.gallery,
-                      maxWidth: 300,
-                      maxHeight: 300,
-                      imageQuality: 80,
-                    );
-                    
-                    if (image != null) {
-                      final bytes = await image.readAsBytes();
-                      setState(() {
-                        selectedPhoto = bytes;
-                      });
-                    }
-                  },
-                  child: const Text(
-                    'Select Photo',
-                    style: TextStyle(color: CupertinoColors.white),
-                  ),
-                ),
-                
-                const SizedBox(height: 16),
-                
-                // Name field
-                CupertinoTextField(
-                  controller: nameController,
-                  placeholder: 'Pet name',
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: BoxDecoration(
-                    border: Border.all(color: CupertinoColors.systemGrey4),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
-                
-                const SizedBox(height: 12),
-                
-                // Breed field
-                CupertinoTextField(
-                  controller: breedController,
-                  placeholder: 'Breed',
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: BoxDecoration(
-                    border: Border.all(color: CupertinoColors.systemGrey4),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
-                
-                const SizedBox(height: 12),
-                
-                // Achievements field
-                CupertinoTextField(
-                  controller: achievementsController,
-                  placeholder: 'Achievements (optional)',
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: BoxDecoration(
-                    border: Border.all(color: CupertinoColors.systemGrey4),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
-                
-                const SizedBox(height: 12),
-                
-                // Vaccinations field
-                CupertinoTextField(
-                  controller: vaccinationsController,
-                  placeholder: 'Vaccinations (optional)',
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: BoxDecoration(
-                    border: Border.all(color: CupertinoColors.systemGrey4),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            CupertinoDialogAction(
-              child: const Text('Cancel'),
-              onPressed: () => Navigator.of(context).pop(),
-            ),
-            CupertinoDialogAction(
-              child: const Text('Save'),
-              onPressed: () async {
-                if (nameController.text.trim().isNotEmpty &&
-                    breedController.text.trim().isNotEmpty) {
-                  final db = context.read<DatabaseProvider>().database;
-                  final updatedCat = Cat(
-                    id: cat.id,
-                    name: nameController.text.trim(),
-                    breed: breedController.text.trim(),
-                    photo: selectedPhoto,
-                    achievements: achievementsController.text.trim().isEmpty
-                        ? null
-                        : achievementsController.text.trim(),
-                    vaccinations: vaccinationsController.text.trim().isEmpty
-                        ? null
-                        : vaccinationsController.text.trim(),
-                    createdAt: cat.createdAt,
-                    updatedAt: DateTime.now(),
-                  );
-
-                  await db.updateCat(updatedCat);
-                  
-                  if (mounted) {
-                    this.setState(() {});
-                    Navigator.of(context).pop();
-                  }
-                }
-              },
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -608,6 +487,8 @@ class _SwipeableCatCardState extends State<SwipeableCatCard>
   }
 
   void _onDragUpdate(DragUpdateDetails details) {
+    if (!mounted) return;
+    
     setState(() {
       _dragDistance += details.delta.dx;
       if (_dragDistance < 0) {
@@ -620,6 +501,8 @@ class _SwipeableCatCardState extends State<SwipeableCatCard>
   }
 
   void _onDragEnd(DragEndDetails details) {
+    if (!mounted) return;
+    
     if (_dragDistance > _deleteThreshold / 2) {
       // Show delete confirmation if swipe was far enough
       widget.onDelete();
@@ -646,13 +529,13 @@ class _SwipeableCatCardState extends State<SwipeableCatCard>
                 color: CupertinoColors.black,
                 borderRadius: BorderRadius.circular(12.0),
               ),
-                             child: const Center(
-                 child: Icon(
-                   CupertinoIcons.trash,
-                   color: CupertinoColors.white,
-                   size: 30,
-                 ),
-               ),
+              child: const Center(
+                child: Icon(
+                  CupertinoIcons.trash,
+                  color: CupertinoColors.white,
+                  size: 30,
+                ),
+              ),
             ),
           ),
           // Cat card

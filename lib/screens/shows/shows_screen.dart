@@ -39,22 +39,6 @@ class _ShowsScreenState extends State<ShowsScreen> {
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            CupertinoButton(
-              padding: EdgeInsets.zero,
-              onPressed: () async {
-                // Test notification
-                final testTime = DateTime.now().add(const Duration(seconds: 5));
-                print('Scheduling test notification for: $testTime');
-                await NotificationService().scheduleNotification(
-                  id: 999,
-                  title: 'Test Notification',
-                  body: 'This is a test notification',
-                  scheduledAt: testTime,
-                );
-                print('Test notification scheduled for 5 seconds from now');
-              },
-              child: const Icon(CupertinoIcons.bell, size: 20),
-            ),
             const SizedBox(width: 8),
             CupertinoButton(
               padding: EdgeInsets.zero,
@@ -191,18 +175,30 @@ class _ShowsScreenState extends State<ShowsScreen> {
                   controller: nameController,
                   placeholder: 'Show name',
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: CupertinoColors.systemGrey4),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
                 ),
                 const SizedBox(height: 8),
                 CupertinoTextField(
                   controller: locationController,
                   placeholder: 'Venue',
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: CupertinoColors.systemGrey4),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
                 ),
                 const SizedBox(height: 8),
                 CupertinoTextField(
                   controller: descriptionController,
                   placeholder: 'Description (optional)',
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: CupertinoColors.systemGrey4),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
                 ),
                 const SizedBox(height: 16),
                 
